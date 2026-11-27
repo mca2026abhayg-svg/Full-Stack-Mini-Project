@@ -1,66 +1,55 @@
 import { useState } from 'react'
 import './App.css'
 
-const localInputValue = (date) => {
-  const pad = (value) => String(value).padStart(2, '0')
+const convertTimes = (value) => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
 
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-const formatTimeZone = (date, timeZone) => {
-  const dateLabel = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date)
-
-  const timeParts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).formatToParts(date)
+  // The browser converts this same moment into each time zone.
+  const format = (timeZone) => ({
+    time: date.toLocaleTimeString('en-US', {
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+    date: date.toLocaleDateString('en-US', {
+      timeZone,
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    }),
+  })
 
   return {
-    date: dateLabel,
-    time: timeParts
-      .filter(({ type }) => type !== 'timeZoneName')
-      .map(({ value }) => value)
-      .join(''),
-    zone: timeParts.find(({ type }) => type === 'timeZoneName')?.value,
+    gmt: format('Etc/GMT'),
+    pacific: format('America/Los_Angeles'),
   }
 }
 
-function TimeZoneCard({ title, description, timeZone, date, accent, badgeLabel }) {
-  const formatted = formatTimeZone(date, timeZone)
-
+function TimeZoneCard({ title, description, time, date, badgeLabel }) {
   return (
-    <article className={`timezone-card timezone-card--${accent}`}>
+    <article className="timezone-card">
       <div className="timezone-card__heading">
         <div>
           <h2>{title}</h2>
           <p className="timezone-card__location">{description}</p>
         </div>
-        <span className="timezone-card__badge">{badgeLabel ?? formatted.zone}</span>
+        <span className="timezone-card__badge">{badgeLabel}</span>
       </div>
-      <p className="timezone-card__time">{formatted.time}</p>
-      <p className="timezone-card__date">{formatted.date}</p>
+      <p className="timezone-card__time">{time}</p>
+      <p className="timezone-card__date">{date}</p>
     </article>
   )
 }
 
 function App() {
-  const [localDateTime, setLocalDateTime] = useState(() =>
-    localInputValue(new Date()),
-  )
+  const [localDateTime, setLocalDateTime] = useState('')
+  const [convertedTimes, setConvertedTimes] = useState(null)
   const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const selectedDate = localDateTime ? new Date(localDateTime) : null
-  const hasValidDate = selectedDate && !Number.isNaN(selectedDate.getTime())
 
-  const setCurrentTime = () => {
-    setLocalDateTime(localInputValue(new Date()))
+  const convertSelectedTime = () => {
+    setConvertedTimes(convertTimes(localDateTime))
   }
 
   return (
@@ -84,10 +73,18 @@ function App() {
               id="local-date-time"
               type="datetime-local"
               value={localDateTime}
-              onChange={(event) => setLocalDateTime(event.target.value)}
+              onChange={(event) => {
+                setLocalDateTime(event.target.value)
+                setConvertedTimes(null)
+              }}
             />
-            <button type="button" className="now-button" onClick={setCurrentTime}>
-              Use now
+            <button
+              type="button"
+              className="now-button"
+              onClick={convertSelectedTime}
+              disabled={!localDateTime}
+            >
+              Convert time
             </button>
           </div>
           <p className="input-hint">
@@ -95,26 +92,23 @@ function App() {
           </p>
         </div>
 
-        {hasValidDate ? (
+        {convertedTimes && (
           <div className="results" aria-live="polite">
             <TimeZoneCard
               title="GMT"
               description="Greenwich"
-              timeZone="Etc/GMT"
-              date={selectedDate}
-              accent="neutral"
+              time={convertedTimes.gmt.time}
+              date={convertedTimes.gmt.date}
               badgeLabel="GMT"
             />
             <TimeZoneCard
               title="Pacific Time"
               description="Los Angeles"
-              timeZone="America/Los_Angeles"
-              date={selectedDate}
-              accent="neutral"
+              time={convertedTimes.pacific.time}
+              date={convertedTimes.pacific.date}
+              badgeLabel="PT"
             />
           </div>
-        ) : (
-          <p className="empty-state">Choose a date and time to see the result.</p>
         )}
 
         <footer className="converter__footer">
