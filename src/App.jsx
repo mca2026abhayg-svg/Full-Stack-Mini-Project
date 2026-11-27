@@ -111,12 +111,7 @@ function App() {
           </div>
         )}
 
-        <footer className="converter__footer">
-          <p>
-            Pacific Time adjusts between PST and PDT automatically.
-          </p>
-        </footer>
-      </section>
+     </section>
     </main>
   )
 }
